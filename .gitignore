@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# AWS credentials
+.aws/
+credentials
+config
+
+# Docker and build artifacts
+build/
+dist/
+*.tar
+*.tar.gz
+*.log
+
+# Kubernetes
+*.kubeconfig
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
