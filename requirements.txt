@@ -1,0 +1,4 @@
+# Phase 4 - Embedded DevOps Testing Dependencies
+
+# Python testing framework
+pytest==8.3.5
