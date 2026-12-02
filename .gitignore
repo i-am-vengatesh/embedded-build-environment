@@ -40,3 +40,13 @@ Thumbs.db
 
 # Pytest reports
 unit-test-results.xml
+
+# Python coverage data
+.coverage
+.coverage.*
+
+# Generated test reports
+reports/
+
+# Temporary phase backups
+*.phase4-backup

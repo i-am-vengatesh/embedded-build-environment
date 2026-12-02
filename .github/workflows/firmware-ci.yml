@@ -1,0 +1,100 @@
+name: Embedded Firmware CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware-build-and-test:
+    name: ARM Firmware Build and Test
+
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build ARM firmware Docker image
+        run: |
+          docker build \
+            --target builder \
+            -t embedded-build-environment:builder-5.0 \
+            -f docker/Dockerfile .
+
+      - name: Verify ARM GCC
+        run: |
+          docker run --rm \
+            --entrypoint /bin/bash \
+            embedded-build-environment:builder-5.0 \
+            -c "arm-none-eabi-gcc --version"
+
+      - name: Execute complete Pytest suite
+        run: |
+          mkdir -p reports
+
+          pytest tests/ \
+            --junitxml=reports/junit-results.xml \
+            --html=reports/firmware-test-report.html \
+            --self-contained-html
+
+      - name: Verify firmware artifacts
+        run: |
+          docker build \
+            --target final \
+            -t embedded-build-environment:firmware-final \
+            -f docker/Dockerfile .
+
+          docker create \
+            --name firmware-artifact-container \
+            embedded-build-environment:firmware-final
+
+          mkdir -p reports/firmware-artifacts
+
+          docker cp \
+            firmware-artifact-container:/app/firmware \
+            reports/firmware-artifacts/firmware
+
+          docker cp \
+            firmware-artifact-container:/app/firmware.bin \
+            reports/firmware-artifacts/firmware.bin
+
+          docker rm firmware-artifact-container
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-test-reports
+          path: |
+            reports/junit-results.xml
+            reports/firmware-test-report.html
+          if-no-files-found: warn
+
+      - name: Upload firmware artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-firmware-artifacts
+          path: reports/firmware-artifacts/

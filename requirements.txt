@@ -2,3 +2,9 @@
 
 # Python testing framework
 pytest==8.3.5
+
+# Python code coverage
+pytest-cov==7.1.0
+
+# HTML test reporting
+pytest-html==4.2.0
