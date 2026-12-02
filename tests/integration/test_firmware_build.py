@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.integration
+
 """
 Integration tests for the embedded firmware build environment.
 
@@ -91,32 +95,35 @@ def test_cmake_available(run_builder_command):
     assert "cmake version" in result.stdout
 
 
-def test_cmake_configuration(run_project_builder_command):
+def test_cmake_configuration(run_project_builder_command, build_dir):
     """
     Verify CMake can configure the ARM firmware project using Ninja.
     """
 
     command = (
         "cmake -S /workspace "
-        "-B /tmp/firmware-cmake-integration "
+        "-B /build "
         "-G Ninja "
         "-DCMAKE_TOOLCHAIN_FILE="
         "/workspace/cmake/arm-none-eabi-toolchain.cmake "
         "-DCMAKE_BUILD_TYPE=Release"
     )
 
-    result = run_project_builder_command(command)
+    result = run_project_builder_command(
+        command,
+        build_dir=build_dir,
+    )
 
     assert result.returncode == 0, (
-        "ARM firmware CMake configuration failed.\n"
-        f"STDOUT:\n{result.stdout}\n"
-        f"STDERR:\n{result.stderr}"
+        "ARM firmware CMake configuration failed.\\n"
+        f"STDOUT:\\n{result.stdout}\\n"
+        f"STDERR:\\n{result.stderr}"
     )
 
     assert "Build files have been written to" in result.stdout
 
 
-def test_ninja_build_generation(run_project_builder_command):
+def test_ninja_build_generation(run_project_builder_command, build_dir):
     """
     Verify CMake generates valid Ninja build files
     and exposes the expected firmware build targets.
@@ -124,109 +131,107 @@ def test_ninja_build_generation(run_project_builder_command):
 
     command = (
         "cmake -S /workspace "
-        "-B /tmp/firmware-ninja-integration "
+        "-B /build "
         "-G Ninja "
         "-DCMAKE_TOOLCHAIN_FILE="
         "/workspace/cmake/arm-none-eabi-toolchain.cmake "
         "-DCMAKE_BUILD_TYPE=Release "
-        "&& ninja -C /tmp/firmware-ninja-integration -t targets"
+        "&& ninja -C /build -t targets"
     )
 
-    result = run_project_builder_command(command)
+    result = run_project_builder_command(
+        command,
+        build_dir=build_dir,
+    )
 
     assert result.returncode == 0, (
-        "Ninja build generation failed.\n"
-        f"STDOUT:\n{result.stdout}\n"
-        f"STDERR:\n{result.stderr}"
+        "Ninja build generation failed.\\n"
+        f"STDOUT:\\n{result.stdout}\\n"
+        f"STDERR:\\n{result.stderr}"
     )
 
     assert "firmware_bin" in result.stdout, (
-        "Expected firmware_bin target was not generated.\n"
-        f"Ninja targets:\n{result.stdout}"
+        "Expected firmware_bin target was not generated.\\n"
+        f"Ninja targets:\\n{result.stdout}"
     )
 
 
-def test_firmware_compilation(run_project_builder_command):
+def test_firmware_compilation(run_project_builder_command, build_dir):
     """
-    Verify that the ARM firmware can be compiled inside Docker
-    and that both ELF and BIN artifacts are generated.
+    Verify ARM firmware compilation and generated ELF and BIN artifacts.
     """
-
-    build_dir = "/tmp/firmware-build-integration"
 
     command = (
         "cmake -S /workspace "
-        f"-B {build_dir} "
+        "-B /build "
         "-G Ninja "
         "-DCMAKE_TOOLCHAIN_FILE="
         "/workspace/cmake/arm-none-eabi-toolchain.cmake "
         "-DCMAKE_BUILD_TYPE=Release "
-        "&& cmake --build "
-        f"{build_dir} "
+        "&& cmake --build /build "
         "--target firmware_bin --verbose "
-        "&& test -s "
-        f"{build_dir}/firmware "
-        "&& test -s "
-        f"{build_dir}/firmware.bin "
+        "&& test -s /build/firmware "
+        "&& test -s /build/firmware.bin "
         "&& echo 'ELF artifact verified' "
         "&& echo 'BIN artifact verified'"
     )
 
-    result = run_project_builder_command(command)
+    result = run_project_builder_command(
+        command,
+        build_dir=build_dir,
+    )
 
     assert result.returncode == 0, (
-        "ARM firmware compilation failed.\n"
-        f"STDOUT:\n{result.stdout}\n"
-        f"STDERR:\n{result.stderr}"
+        "ARM firmware compilation failed.\\n"
+        f"STDOUT:\\n{result.stdout}\\n"
+        f"STDERR:\\n{result.stderr}"
     )
 
     assert "ELF artifact verified" in result.stdout
     assert "BIN artifact verified" in result.stdout
 
 
-def test_firmware_artifact_verification(run_project_builder_command):
+def test_firmware_artifact_verification(
+    run_project_builder_command,
+    build_dir,
+):
     """
-    Verify the generated ARM ELF and BIN firmware artifacts.
+    Verify generated ARM ELF and BIN firmware artifacts.
 
     Validate ELF architecture, executable metadata,
     and firmware section sizes.
     """
 
-    build_dir = "/tmp/firmware-artifact-verification"
-
     command = (
         "cmake -S /workspace "
-        f"-B {build_dir} "
+        "-B /build "
         "-G Ninja "
         "-DCMAKE_TOOLCHAIN_FILE="
         "/workspace/cmake/arm-none-eabi-toolchain.cmake "
         "-DCMAKE_BUILD_TYPE=Release "
-        "&& cmake --build "
-        f"{build_dir} --target firmware_bin "
-        "&& test -s "
-        f"{build_dir}/firmware "
-        "&& test -s "
-        f"{build_dir}/firmware.bin "
+        "&& cmake --build /build --target firmware_bin "
+        "&& test -s /build/firmware "
+        "&& test -s /build/firmware.bin "
         "&& echo '========== ELF HEADER ==========' "
-        "&& arm-none-eabi-readelf -h "
-        f"{build_dir}/firmware "
+        "&& arm-none-eabi-readelf -h /build/firmware "
         "| grep -E 'Class:|Machine:' "
         "&& echo '========== FIRMWARE SIZE ==========' "
-        "&& arm-none-eabi-size "
-        f"{build_dir}/firmware "
+        "&& arm-none-eabi-size /build/firmware "
         "&& echo '========== BIN FILE SIZE ==========' "
-        "&& wc -c "
-        f"{build_dir}/firmware.bin "
+        "&& wc -c /build/firmware.bin "
         "&& echo 'ELF architecture verified' "
         "&& echo 'Firmware artifacts verified'"
     )
 
-    result = run_project_builder_command(command)
+    result = run_project_builder_command(
+        command,
+        build_dir=build_dir,
+    )
 
     assert result.returncode == 0, (
-        "Firmware artifact verification failed.\n"
-        f"STDOUT:\n{result.stdout}\n"
-        f"STDERR:\n{result.stderr}"
+        "Firmware artifact verification failed.\\n"
+        f"STDOUT:\\n{result.stdout}\\n"
+        f"STDERR:\\n{result.stderr}"
     )
 
     assert "Machine:" in result.stdout

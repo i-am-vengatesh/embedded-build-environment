@@ -48,7 +48,9 @@ def docker_available():
 @pytest.fixture
 def build_dir(tmp_path):
     """Provide an isolated temporary firmware build directory."""
-    return tmp_path / "firmware-build"
+    directory = tmp_path / "firmware-build"
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
 
 
 @pytest.fixture
@@ -77,27 +79,50 @@ def run_builder_command(builder_image):
 
 @pytest.fixture
 def run_project_builder_command(builder_image, project_root):
-    """Execute a command inside Docker with the project mounted."""
+    """Execute commands inside Docker with optional build directory mounting."""
 
-    def _run(command):
-        return subprocess.run(
-            [
-                "docker",
-                "run",
-                "--rm",
+    def _run(command, build_dir=None):
+        docker_command = [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{project_root}:/workspace",
+        ]
+
+        if build_dir is not None:
+            docker_command.extend([
                 "-v",
-                f"{project_root}:/workspace",
-                "-w",
-                "/workspace",
-                "--entrypoint",
-                "/bin/bash",
-                builder_image,
-                "-c",
-                command,
-            ],
+                f"{build_dir}:/build",
+            ])
+
+        docker_command.extend([
+            "-w",
+            "/workspace",
+            "--entrypoint",
+            "/bin/bash",
+            builder_image,
+            "-c",
+            command,
+        ])
+
+        return subprocess.run(
+            docker_command,
             capture_output=True,
             text=True,
             timeout=120,
         )
 
     return _run
+
+
+from utils.logging_config import configure_logging
+
+
+@pytest.fixture(scope="session")
+def test_logger():
+    """
+    Provide a centralized logger for all firmware tests.
+    """
+
+    return configure_logging()
