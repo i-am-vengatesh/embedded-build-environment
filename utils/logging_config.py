@@ -40,3 +40,28 @@ def configure_logging():
     logger.addHandler(console_handler)
 
     return logger
+
+
+def temporary_coverage_failure():
+    """
+    Temporary function for Phase 5.11 coverage testing.
+    """
+
+    result = 10
+
+    if result > 5:
+        status = "coverage failure demonstration"
+    else:
+        status = "coverage test passed"
+
+    return status
+
+
+def temporary_coverage_failure_final():
+    """
+    Additional uncovered statements for Phase 5.11.
+    """
+
+    message = "Coverage threshold failure"
+    result = message.upper()
+    return result
